@@ -44,6 +44,9 @@
         tipPrecomps: "Tamb\u00E9m procura dentro das precomps usadas (recursivamente)",
         tipWholeWord: "S\u00F3 encontra a palavra completa (ex.: 'Line' n\u00E3o pega 'Outline')",
         enterFind: "Digite o texto a localizar.",
+        looksRegex: "O texto em Localizar parece uma express\u00E3o regular, mas a op\u00E7\u00E3o \"Express\u00E3o regular\" est\u00E1 desmarcada.\n\n" +
+            "Sim: marcar \"Express\u00E3o regular\" e buscar como regex.\n" +
+            "N\u00E3o: buscar o texto exatamente como foi digitado.",
         badRegex: "Express\u00E3o regular inv\u00E1lida:\n",
         noComp: "Abra ou selecione uma composi\u00E7\u00E3o primeiro.",
         noProjectComps: "Selecione uma ou mais composi\u00E7\u00F5es no painel Project.",
@@ -102,6 +105,12 @@
 
     function escapeRegExp(s) {
         return s.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&");
+    }
+
+    // Detecta texto que parece regex: escapes como \( \. \d, ou [^ .* .+
+    // (nao dispara com coisas comuns em expressoes, como value[0]).
+    function looksLikeRegex(s) {
+        return /\\[()\[\]{}.*+?|^$\/dDwWsSbB]|\[\^|\.\*|\.\+/.test(s);
     }
 
     // Monta o objeto de busca. Pode lancar erro se a regex for invalida.
@@ -714,6 +723,13 @@
         function run(findOnly) {
             saveAll();
             if (etFind.text === "") { alert(S.enterFind, S.title); return; }
+
+            if (!cbRegex.value && looksLikeRegex(etFind.text)) {
+                if (confirm(S.looksRegex, false, S.title)) {
+                    cbRegex.value = true;
+                    saveAll();
+                }
+            }
 
             var scopeIndex = ddScope.selection ? ddScope.selection.index : 2;
             var ctx;
