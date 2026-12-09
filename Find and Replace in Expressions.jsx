@@ -1,5 +1,11 @@
 // Find and Replace in Expressions  (v2)
-// Painel ScriptUI para After Effects.
+// ScriptUI panel for After Effects / Painel ScriptUI para After Effects.
+// UI in English and Portuguese (Language dropdown at the bottom of the panel).
+//
+// EN: one global replace per expression (no duplicated text), preview with
+// before/after, automatic revert when a replacement breaks an expression,
+// report (.txt), remembered settings, regex / whole word / match case,
+// several scopes and optional precomp recursion.
 //
 // - Cada expressao recebe UMA substituicao global (sem loop que duplica texto).
 // - Pre-visualizacao antes de aplicar, com antes/depois.
@@ -16,10 +22,123 @@
 
 (function FindReplaceInExpressions(thisObj) {
 
+    var SETTINGS_SECTION = "FindReplaceInExpressions";
+    var NARROW_WIDTH = 440;
+    var lastReport = null;
+
     //-------------------------------------------------
-    // Textos
+    // Configuracoes persistentes
     //-------------------------------------------------
-    var S = {
+    function getSetting(key, def) {
+        try {
+            if (app.settings.haveSetting(SETTINGS_SECTION, key)) {
+                return app.settings.getSetting(SETTINGS_SECTION, key);
+            }
+        } catch (e) {}
+        return def;
+    }
+
+    function setSetting(key, value) {
+        try { app.settings.saveSetting(SETTINGS_SECTION, key, String(value)); } catch (e) {}
+    }
+
+    //-------------------------------------------------
+    // Textos / Strings (pt = Portugues, en = English)
+    //-------------------------------------------------
+    var LANG_CODES = ["auto", "pt", "en"];
+    var STR = {};
+
+    STR.en = {
+        title: "Find and Replace in Expressions",
+        find: "Find:",
+        replace: "Replace with:",
+        scope: "Scope:",
+        scopes: [
+            "All compositions",
+            "Selected compositions (Project panel)",
+            "Active composition",
+            "Selected layers",
+            "Selected properties"
+        ],
+        matchCase: "Match case",
+        wholeWord: "Whole word",
+        regex: "Regular expression",
+        precomps: "Include precomps",
+        preview: "Preview before replacing",
+        btnFind: "Find",
+        btnReplace: "Replace",
+        btnSwap: "Swap",
+        btnReport: "Report",
+        tipSwap: "Swaps the contents of the Find and Replace fields",
+        tipPrecomps: "Also searches inside the precomps that are used (recursively)",
+        tipWholeWord: "Only matches the whole word (e.g. 'Line' does not match 'Outline')",
+        enterFind: "Enter the text to find.",
+        looksRegex: "The Find text looks like a regular expression, but the \"Regular expression\" option is off.\n\n" +
+            "Yes: turn on \"Regular expression\" and search as regex.\n" +
+            "No: search for the text exactly as typed.",
+        badRegex: "Invalid regular expression:\n",
+        noComp: "Open or select a composition first.",
+        noProjectComps: "Select one or more compositions in the Project panel.",
+        noLayers: "No layers selected.",
+        noProps: "No properties selected.",
+        nothingFound: "No matches found.",
+        searching: "Searching...",
+        applying: "Applying...",
+        resultsTitle: "Results",
+        colComp: "Composition",
+        colLayer: "Layer",
+        colProp: "Property",
+        colCount: "Matches",
+        colStatus: "Status",
+        before: "Before",
+        after: "After",
+        applySel: "Apply selected",
+        applyAll: "Apply all",
+        cancel: "Cancel",
+        close: "Close",
+        saveTxt: "Save .txt",
+        txtFilter: "Text:*.txt",
+        saveFail: "Could not save the file.",
+        uiFail: "Could not open the user interface.",
+        noReport: "No replacement has been made in this session yet.",
+        reportTitle: "Last replacement report",
+        stChanged: "CHANGED",
+        stChangedStillErr: "CHANGED (still has an error)",
+        stReverted: "REVERTED (it broke the expression)",
+        stFailed: "FAILED",
+        stChangedMeanwhile: "SKIPPED (expression changed)",
+        undoName: "Find and Replace in Expressions",
+        error: "Error: ",
+        line: "line",
+        rpDate: "Date",
+        rpScope: "Scope",
+        rpFind: "Find",
+        rpReplace: "Replace with",
+        rpOptions: "Options",
+        rpSummary: "Summary",
+        rpOcc: "matches",
+        rpMessage: "Message",
+        rpBefore: "BEFORE",
+        rpAfter: "AFTER",
+        langLabel: "Language:",
+        langOptions: ["Automatic (system language)", "Portugu\u00EAs", "English"],
+        langChanged: "The new language will be used the next time the panel is opened.",
+        previewHead: function (total, n) {
+            return total + " match(es) in " + n + " expression(s). Select items to see before/after.";
+        },
+        foundNoChange: function (n) {
+            return n + " expression(s) found. Nothing was changed.";
+        },
+        summary: function (occ, ok, reverted, failed, skipped) {
+            var m = occ + " match(es) in " + ok + " expression(s) changed";
+            if (reverted) m += ", " + reverted + " reverted";
+            if (failed) m += ", " + failed + " failed";
+            if (skipped) m += ", " + skipped + " skipped";
+            return m + ".";
+        }
+    };
+
+    STR.pt = {
         title: "Localizar e Substituir em Express\u00F5es",
         find: "Localizar:",
         replace: "Substituir por:",
@@ -75,28 +194,74 @@
         stReverted: "REVERTIDA (quebrava a express\u00E3o)",
         stFailed: "FALHOU",
         stChangedMeanwhile: "IGNORADA (express\u00E3o mudou)",
-        undoName: "Localizar e Substituir em Express\u00F5es"
+        undoName: "Localizar e Substituir em Express\u00F5es",
+        error: "Erro: ",
+        line: "linha",
+        txtFilter: "Texto:*.txt",
+        saveFail: "N\u00E3o foi poss\u00EDvel salvar o arquivo.",
+        uiFail: "N\u00E3o foi poss\u00EDvel abrir a interface.",
+        rpDate: "Data",
+        rpScope: "Escopo",
+        rpFind: "Localizar",
+        rpReplace: "Substituir por",
+        rpOptions: "Op\u00E7\u00F5es",
+        rpSummary: "Resumo",
+        rpOcc: "ocorr.",
+        rpMessage: "Mensagem",
+        rpBefore: "ANTES",
+        rpAfter: "DEPOIS",
+        langLabel: "Idioma:",
+        langOptions: ["Autom\u00E1tico (idioma do sistema)", "Portugu\u00EAs", "English"],
+        langChanged: "O novo idioma ser\u00E1 usado na pr\u00F3xima vez que o painel for aberto.",
+        previewHead: function (total, n) {
+            return total + " ocorr\u00EAncia(s) em " + n + " express\u00E3o(\u00F5es). Selecione itens para ver antes/depois.";
+        },
+        foundNoChange: function (n) {
+            return n + " express\u00E3o(\u00F5es) encontrada(s). Nada foi alterado.";
+        },
+        summary: function (occ, ok, reverted, failed, skipped) {
+            var m = occ + " ocorr\u00EAncia(s) em " + ok + " express\u00E3o(\u00F5es) alterada(s)";
+            if (reverted) m += ", " + reverted + " revertida(s)";
+            if (failed) m += ", " + failed + " com falha";
+            if (skipped) m += ", " + skipped + " ignorada(s)";
+            return m + ".";
+        }
     };
 
-    var SETTINGS_SECTION = "FindReplaceInExpressions";
-    var NARROW_WIDTH = 440;
-    var lastReport = null;
-
-    //-------------------------------------------------
-    // Configuracoes persistentes
-    //-------------------------------------------------
-    function getSetting(key, def) {
+    // Idioma do sistema operacional (ex.: "pt-BR", "en_US").
+    // 1) Windows: registro (LocaleName) / macOS: AppleLocale
+    // 2) $.locale (ExtendScript)
+    // 3) idioma do After Effects
+    var systemLocaleCache = null;
+    function getSystemLocale() {
+        if (systemLocaleCache !== null) return systemLocaleCache;
+        var loc = "";
         try {
-            if (app.settings.haveSetting(SETTINGS_SECTION, key)) {
-                return app.settings.getSetting(SETTINGS_SECTION, key);
+            var out;
+            if ($.os.indexOf("Windows") !== -1) {
+                out = system.callSystem('reg query "HKCU\\Control Panel\\International" /v LocaleName');
+                var m = /LocaleName\s+REG_SZ\s+(\S+)/i.exec(out || "");
+                if (m) loc = m[1];
+            } else {
+                out = system.callSystem("defaults read -g AppleLocale");
+                if (out) loc = out.replace(/\s+/g, "");
             }
         } catch (e) {}
-        return def;
+        if (!loc) { try { loc = String($.locale || ""); } catch (e2) {} }
+        if (!loc) { try { loc = String(app.isoLanguage || ""); } catch (e3) {} }
+        systemLocaleCache = loc;
+        return loc;
     }
 
-    function setSetting(key, value) {
-        try { app.settings.saveSetting(SETTINGS_SECTION, key, String(value)); } catch (e) {}
+    // Idioma: escolha salva no painel, ou "auto" = idioma do sistema.
+    // Portugues se o sistema estiver em portugues; senao, ingles.
+    function resolveLanguage(code) {
+        if (code === "pt" || code === "en") return code;
+        return getSystemLocale().toLowerCase().indexOf("pt") === 0 ? "pt" : "en";
     }
+
+    var langSetting = getSetting("lang", "auto");
+    var S = STR[resolveLanguage(langSetting)];
 
     //-------------------------------------------------
     // Busca / substituicao
@@ -416,11 +581,10 @@
             else if (st === S.stFailed) failed++;
             else skipped++;
         }
-        var msg = occ + " ocorr\u00EAncia(s) em " + ok + " express\u00E3o(\u00F5es) alterada(s)";
-        if (reverted) msg += ", " + reverted + " revertida(s)";
-        if (failed) msg += ", " + failed + " com falha";
-        if (skipped) msg += ", " + skipped + " ignorada(s)";
-        return { text: msg + ".", hasProblems: (reverted + failed + skipped) > 0 };
+        return {
+            text: S.summary(occ, ok, reverted, failed, skipped),
+            hasProblems: (reverted + failed + skipped) > 0
+        };
     }
 
     //-------------------------------------------------
@@ -465,9 +629,7 @@
         dlg.orientation = "column";
         dlg.alignChildren = ["fill", "fill"];
 
-        var head = dlg.add("statictext", undefined,
-            total + " ocorr\u00EAncia(s) em " + records.length + " express\u00E3o(\u00F5es). " +
-            "Selecione itens para ver antes/depois.");
+        var head = dlg.add("statictext", undefined, S.previewHead(total, records.length));
         head.alignment = ["fill", "top"];
 
         var lb = dlg.add("listbox", undefined, [], {
@@ -521,35 +683,35 @@
     function reportAsText(rep) {
         var L = [];
         L.push(S.title);
-        L.push("Data: " + rep.date);
-        L.push("Escopo: " + rep.scope);
-        L.push("Localizar: " + rep.find);
-        L.push("Substituir por: " + rep.replace);
-        L.push("Op\u00E7\u00F5es: " + rep.options);
-        L.push("Resumo: " + rep.summary);
+        L.push(S.rpDate + ": " + rep.date);
+        L.push(S.rpScope + ": " + rep.scope);
+        L.push(S.rpFind + ": " + rep.find);
+        L.push(S.rpReplace + ": " + rep.replace);
+        L.push(S.rpOptions + ": " + rep.options);
+        L.push(S.rpSummary + ": " + rep.summary);
         L.push("");
         for (var i = 0; i < rep.records.length; i++) {
             var r = rep.records[i];
             L.push("============================================================");
             L.push("[" + r.status + "] " + r.compName + " | " + r.layerName + " | " + r.path +
-                " (" + r.count + " ocorr.)");
-            if (r.message) L.push("Mensagem: " + r.message);
-            L.push("--- ANTES ---");
+                " (" + r.count + " " + S.rpOcc + ")");
+            if (r.message) L.push(S.rpMessage + ": " + r.message);
+            L.push("--- " + S.rpBefore + " ---");
             L.push(r.before);
-            L.push("--- DEPOIS ---");
+            L.push("--- " + S.rpAfter + " ---");
             L.push(r.after);
         }
         return L.join("\n");
     }
 
     function saveReport(rep) {
-        var f = File.saveDialog(S.saveTxt, "Texto:*.txt");
+        var f = File.saveDialog(S.saveTxt, S.txtFilter);
         if (!f) return;
         if (!/\.txt$/i.test(f.name)) f = new File(f.fsName + ".txt");
         f.encoding = "UTF-8";
         f.lineFeed = "Windows";
         if (!f.open("w")) {
-            alert("N\u00E3o foi poss\u00EDvel salvar o arquivo.", S.title);
+            alert(S.saveFail, S.title);
             return;
         }
         f.write("\uFEFF" + reportAsText(rep));
@@ -693,6 +855,25 @@
         status.alignment = ["fill", "top"];
         status.characters = 30;
 
+        var gLang = row(pal);
+        gLang.add("statictext", undefined, S.langLabel).preferredSize.width = LABEL_W;
+        var ddLang = gLang.add("dropdownlist", undefined, S.langOptions);
+        ddLang.alignment = ["fill", "center"];
+        var langIdx = 0;
+        for (var li = 0; li < LANG_CODES.length; li++) {
+            if (LANG_CODES[li] === langSetting) langIdx = li;
+        }
+        ddLang.selection = langIdx;
+        ddLang.onChange = function () {
+            if (!ddLang.selection) return;
+            var code = LANG_CODES[ddLang.selection.index];
+            if (code === langSetting) return;
+            langSetting = code;
+            setSetting("lang", code);
+            var newS = STR[resolveLanguage(code)];
+            alert(newS.langChanged, newS.title);
+        };
+
         function updatePrecompsEnabled() {
             var i = ddScope.selection ? ddScope.selection.index : 2;
             // "Todas" ja cobre tudo; "Propriedades selecionadas" nao entra em precomps.
@@ -759,7 +940,7 @@
                 }
             } catch (e) {
                 prog.close();
-                alert("Erro: " + e.toString() + (e.line ? " (linha " + e.line + ")" : ""), S.title);
+                alert(S.error + e.toString() + (e.line ? " (" + S.line + " " + e.line + ")" : ""), S.title);
                 return;
             }
             prog.close();
@@ -774,7 +955,7 @@
             if (findOnly || cbPreview.value) {
                 toApply = showPreview(ctx.records);
                 if (!toApply || toApply.length === 0) {
-                    status.text = ctx.records.length + " express\u00E3o(\u00F5es) encontrada(s). Nada foi alterado.";
+                    status.text = S.foundNoChange(ctx.records.length);
                     return;
                 }
             }
@@ -783,7 +964,7 @@
             try {
                 applyRecords(toApply);
             } catch (e) {
-                alert("Erro: " + e.toString() + (e.line ? " (linha " + e.line + ")" : ""), S.title);
+                alert(S.error + e.toString() + (e.line ? " (" + S.line + " " + e.line + ")" : ""), S.title);
             }
 
             var sum = summarize(toApply);
@@ -839,7 +1020,7 @@
 
     var pal = buildUI(thisObj);
     if (pal == null) {
-        alert("N\u00E3o foi poss\u00EDvel abrir a interface.", S.title);
+        alert(S.uiFail, S.title);
     } else if (pal instanceof Window) {
         pal.center();
         pal.show();

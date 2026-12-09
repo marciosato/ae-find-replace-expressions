@@ -1,44 +1,56 @@
+**English** | [Português](README.pt-BR.md)
+
 # Find and Replace in Expressions
 
-Painel (ScriptUI) para **Adobe After Effects** que localiza e substitui texto dentro das **expressões** do projeto, com pré-visualização, validação e relatório.
+A ScriptUI panel for **Adobe After Effects** that finds and replaces text inside the project's **expressions**, with preview, validation and a report.
 
-## Recursos
+## Features
 
-- **Escopos:** todas as composições, composições selecionadas no painel Project, composição ativa, layers selecionados ou propriedades selecionadas.
-- **Incluir precomps:** procura também dentro das precomps usadas, em todos os níveis.
-- **Opções:** diferenciar maiúsculas, palavra inteira (funciona com acentos) e expressão regular (com `$1`, `$&` e `$$` no texto de substituição).
-- **Pré-visualização:** lista Composição › Layer › Propriedade com o número de ocorrências e mostra a expressão antes e depois. Você pode aplicar em todos os itens ou só nos selecionados.
-- **Segurança:**
-  - Se uma substituição faz uma expressão que funcionava passar a dar erro, ela é revertida automaticamente.
-  - Expressões que mudaram entre a busca e a aplicação são ignoradas.
-  - Layers travados (locked) são destravados durante a troca e travados de novo depois.
-  - Tudo vira um único passo de desfazer (Ctrl+Z).
-- **Relatório:** status de cada propriedade, com antes e depois, que pode ser salvo em `.txt`.
-- **Lembra os valores:** textos e opções ficam salvos entre as sessões do After Effects.
-- **Interface:** em português e responsiva (opções e botões ficam empilhados quando o painel está estreito), com barra de progresso em projetos grandes.
-- **Sem duplicação de texto:** cada expressão recebe uma única substituição global. Trocar `Comp` por `Comp - Logística`, por exemplo, não repete o texto.
+- **Scopes:** all compositions, compositions selected in the Project panel, active composition, selected layers or selected properties.
+- **Include precomps:** also searches inside the precomps that are used, at every level.
+- **Options:** match case, whole word (works with accented letters) and regular expression (with `$1`, `$&` and `$$` in the replacement text).
+- **Regex warning:** if the Find text looks like a regular expression (`\(`, `[^`, `.*`...) and the option is off, the panel asks whether to turn it on.
+- **Preview:** lists Composition › Layer › Property with the number of matches and shows each expression before and after. You can apply to all items or only to the selected ones.
+- **Safety:**
+  - If a replacement makes a working expression throw an error, it is reverted automatically.
+  - Expressions that changed between the search and the apply step are skipped.
+  - Locked layers are unlocked during the change and locked again afterwards.
+  - Everything is a single undo step (Ctrl+Z / Cmd+Z).
+- **Report:** status of each property, with before and after, which can be saved as `.txt`.
+- **Remembers your input:** texts and options are kept between After Effects sessions.
+- **English and Portuguese UI:** the system language is used automatically (Portuguese if the system is in Portuguese, English otherwise). You can force a language in the **Language** dropdown at the bottom of the panel.
+- **Responsive layout** (options and buttons stack when the panel is narrow) and a progress bar on large projects.
+- **No duplicated text:** each expression gets a single global replace. Replacing `Comp` with `Comp - Logistics`, for example, does not repeat the text.
 
-## Instalação
+## Installation
 
-1. Copie `Find and Replace in Expressions.jsx` para:
-   - **Windows:** `C:\Program Files\Adobe\Adobe After Effects <versão>\Support Files\Scripts\ScriptUI Panels\`
-   - **macOS:** `/Applications/Adobe After Effects <versão>/Scripts/ScriptUI Panels/`
-2. Reinicie o After Effects.
-3. Abra o painel pelo menu **Window › Find and Replace in Expressions.jsx**.
+1. Copy `Find and Replace in Expressions.jsx` to:
+   - **Windows:** `C:\Program Files\Adobe\Adobe After Effects <version>\Support Files\Scripts\ScriptUI Panels\`
+   - **macOS:** `/Applications/Adobe After Effects <version>/Scripts/ScriptUI Panels/`
+2. Restart After Effects.
+3. Open the panel from **Window › Find and Replace in Expressions.jsx**.
 
-Também é possível rodar o script sem instalar, em **File › Scripts › Run Script File...**. Nesse caso ele abre como uma janela flutuante.
+You can also run the script without installing it, from **File › Scripts › Run Script File...**. In that case it opens as a floating window.
 
-## Como usar
+## How to use
 
-1. Digite o texto em **Localizar** e o novo texto em **Substituir por**. Deixe "Substituir por" vazio para apagar o texto encontrado.
-2. Escolha o **Escopo** e as opções.
-3. Clique em **Localizar** para ver o que seria alterado, ou em **Substituir** para aplicar. Com "Pré-visualizar antes de substituir" marcado, a lista aparece antes de qualquer alteração.
-4. Use **Relatório** para rever a última substituição e salvá-la em `.txt`.
+1. Type the text in **Find** and the new text in **Replace with**. Leave "Replace with" empty to delete the matched text.
+2. Choose the **Scope** and the options.
+3. Click **Find** to see what would change, or **Replace** to apply. With "Preview before replacing" checked, the list appears before anything is changed.
+4. Use **Report** to review the last replacement and save it as `.txt`.
 
-### Exemplo: corrigir texto repetido
+### Example: replace `comp("Name")` with `thisComp`
 
-Para transformar `Curso - Logística - Logística - Logística` em `Curso - Logística`:
+To make expressions always use the current composition instead of a composition name:
 
-- Marque **Expressão regular**
-- Localizar: `( - Logística)+`
-- Substituir por: ` - Logística` (com o espaço no início)
+- Check **Regular expression**
+- Find: `comp\("[^"]*"\)`
+- Replace with: `thisComp`
+
+### Example: fix repeated text
+
+To turn `Course - Logistics - Logistics - Logistics` into `Course - Logistics`:
+
+- Check **Regular expression**
+- Find: `( - Logistics)+`
+- Replace with: ` - Logistics` (with the leading space)
