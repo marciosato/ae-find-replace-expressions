@@ -42,3 +42,7 @@ Para transformar `Curso - Logística - Logística - Logística` em `Curso - Log�
 - Marque **Expressão regular**
 - Localizar: `( - Logística)+`
 - Substituir por: ` - Logística` (com o espaço no início)
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
